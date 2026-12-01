@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scale Navigator — Fretboard Interval System</title>
+<style>
+:root{
+  --bg:#0c0c10;--bg2:#131318;--bg3:#1a1a22;--bg4:#22222e;--bg5:#2c2c3c;
+  --border:#1c1c28;--border2:#28283a;--border3:#363650;
+  --text:#e8e8f2;--text2:#8888a8;--text3:#44445a;
+  --c-root:#ff2255;--c-chord:#f59e0b;--c-scale:#3a3a5c;--c-scale-fg:#c8c8e8;
+  --teal:#00ddc0;--blue:#1a6eff;--purple:#a855f7;--orange:#ff6b2b;
+  --f-diatonic:#1a6eff;--f-harmonic:#ff6b2b;--f-melodic:#a855f7;
+  --f-penta:#00ddc0;--f-exotic:#ff2277;
+  --font:system-ui,-apple-system,sans-serif;--mono:'Menlo','Cascadia Code',monospace;
+  --radius:8px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{font-size:16px;scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:var(--font);line-height:1.5;overflow-x:hidden;}
+
+/* NAV */
+#nav{position:sticky;top:0;z-index:200;background:rgba(12,12,16,.97);backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--border2);padding:0 1rem;height:52px;
+  display:flex;align-items:center;gap:.6rem;}
+.nav-logo{font-weight:900;font-size:.88rem;color:var(--text);display:flex;align-items:center;gap:.4rem;white-space:nowrap;flex-shrink:0;}
+.nav-dot{width:7px;height:7px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px var(--teal);}
+.fam-tabs{display:flex;gap:.1rem;overflow-x:auto;scrollbar-width:none;flex:1;}
+.fam-tabs::-webkit-scrollbar{display:none;}
+.ftab{padding:.3rem .65rem;border-radius:5px;border:none;font-size:.72rem;font-weight:600;
+  cursor:pointer;background:transparent;color:var(--text2);white-space:nowrap;font-family:var(--font);transition:all .15s;}
+.ftab:hover{color:var(--text);background:var(--bg3);}
+.ftab.act{font-weight:700;}
+.nav-right{display:flex;align-items:center;gap:.45rem;flex-shrink:0;margin-left:auto;}
+select.nsel{background:var(--bg3);border:1px solid var(--border3);color:var(--text);
+  padding:.3rem .5rem;border-radius:5px;font-size:.75rem;font-family:var(--font);cursor:pointer;outline:none;appearance:none;}
+select.nsel:focus{border-color:var(--teal);}
+
+/* LAYOUT */
+#app{display:flex;max-width:1260px;margin:0 auto;}
+#sidebar{width:216px;flex-shrink:0;padding:1rem .6rem;border-right:1px solid var(--border);
+  position:sticky;top:52px;height:calc(100vh - 52px);overflow-y:auto;scrollbar-width:thin;}
+#sidebar::-webkit-scrollbar{width:3px;}#sidebar::-webkit-scrollbar-thumb{background:var(--bg5);}
+.sb-label{font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);
+  padding:0 .4rem;margin-bottom:.35rem;margin-top:.2rem;}
+.sb-list{display:flex;flex-direction:column;gap:.05rem;margin-bottom:1rem;}
+.sb-btn{padding:.4rem .55rem;border-radius:5px;border:none;text-align:left;cursor:pointer;
+  font-size:.78rem;font-family:var(--font);color:var(--text2);background:transparent;transition:all .12s;line-height:1.3;}
+.sb-btn:hover{color:var(--text);background:var(--bg3);}
+.sb-btn.act{font-weight:700;}
+.sb-sub{display:block;font-size:.65rem;font-weight:400;margin-top:.05rem;}
+.sb-ref{width:100%;padding:.45rem .55rem;border-radius:5px;border:1px solid var(--border2);
+  background:transparent;color:var(--text3);font-size:.73rem;cursor:pointer;
+  font-family:var(--font);text-align:left;transition:all .15s;margin-top:.4rem;}
+.sb-ref:hover{color:var(--text);border-color:var(--border3);}
+
+#main{flex:1;padding:1.5rem 1.5rem 3rem;min-width:0;}
+
+/* SCALE HEADER */
+.sh-fam{font-size:.62rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin-bottom:.2rem;}
+.sh-name{font-size:clamp(1.6rem,3.5vw,2.4rem);font-weight:900;letter-spacing:-.035em;line-height:1.05;}
+.sh-meta{display:flex;align-items:center;gap:.4rem;margin:.45rem 0 .6rem;flex-wrap:wrap;}
+.badge{font-size:.62rem;font-weight:700;padding:.15rem .5rem;border-radius:99px;white-space:nowrap;letter-spacing:.04em;}
+.sh-notes{font-family:var(--mono);font-size:.83rem;color:var(--text2);letter-spacing:.04em;margin-bottom:.6rem;}
+.iv-strip{display:flex;flex-wrap:wrap;gap:.2rem;}
+.ivb{min-width:1.75rem;height:1.55rem;padding:0 .3rem;border-radius:4px;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:.68rem;font-weight:800;font-family:var(--mono);}
+.sc-nav{display:flex;align-items:center;gap:.5rem;margin-top:.85rem;justify-content:space-between;}
+.nav-arr{display:flex;align-items:center;gap:.3rem;padding:.4rem .75rem;border-radius:6px;
+  border:1px solid var(--border2);background:var(--bg2);color:var(--text2);
+  font-size:.76rem;cursor:pointer;font-family:var(--font);transition:all .12s;}
+.nav-arr:hover:not(:disabled){color:var(--text);background:var(--bg3);border-color:var(--border3);}
+.nav-arr:disabled{opacity:.3;cursor:default;}
+.nav-pos{font-size:.7rem;color:var(--text3);}
+
+/* FRETBOARD */
+#fb-sec{margin:1.2rem 0;}
+.fb-ctrls{display:flex;gap:.35rem;margin-bottom:.6rem;flex-wrap:wrap;align-items:center;}
+.fbg{display:flex;gap:.1rem;}
+.fbb{padding:.28rem .55rem;border-radius:5px;border:1px solid var(--border2);
+  font-size:.68rem;font-weight:600;cursor:pointer;background:var(--bg3);
+  color:var(--text2);white-space:nowrap;font-family:var(--font);transition:all .12s;}
+.fbb:hover{color:var(--text);}
+.fbb.act{background:var(--bg4);color:var(--text);border-color:var(--border3);}
+.fb-wrap{overflow-x:auto;scrollbar-width:thin;border-radius:6px;border:1px solid var(--border);}
+.fb-wrap::-webkit-scrollbar{height:3px;}
+.fb-wrap::-webkit-scrollbar-thumb{background:var(--bg5);}
+.fb-legend{display:flex;gap:.85rem;flex-wrap:wrap;margin-top:.6rem;padding:.5rem .7rem;
+  background:var(--bg2);border-radius:5px;border:1px solid var(--border);}
+.leg-i{display:flex;align-items:center;gap:.4rem;font-size:.72rem;color:var(--text2);}
+.leg-d{width:14px;height:14px;border-radius:50%;flex-shrink:0;}
+
+/* TABS */
+.tab-row{display:flex;border-bottom:1px solid var(--border2);margin-bottom:.9rem;}
+.tabb{padding:.55rem .9rem;border:none;border-bottom:2px solid transparent;
+  background:transparent;color:var(--text2);font-size:.8rem;font-weight:600;
+  cursor:pointer;font-family:var(--font);transition:all .15s;}
+.tabb:hover{color:var(--text);}
+.tabb.act{color:var(--text);border-bottom-color:var(--teal);}
+.tcont{display:none;}.tcont.act{display:block;}
+
+/* CARDS */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;}
+.clbl{font-size:.6rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);margin-bottom:.35rem;}
+.ctxt{font-size:.84rem;color:var(--text2);line-height:1.65;}
+.xbtn{background:none;border:none;color:var(--teal);font-size:.76rem;cursor:pointer;
+  padding:.4rem 0 0;font-family:var(--font);display:block;}
+.xcont{display:none;margin-top:.6rem;padding:.7rem;background:var(--bg3);border-radius:5px;}
+.xcont.op{display:block;}
+
+/* CHORDS */
+.chord-list{display:flex;flex-direction:column;gap:.65rem;}
+.prog-box{background:var(--bg3);border-radius:6px;padding:.8rem;border:1px solid var(--border);}
+.prog-ch{font-size:1rem;font-weight:800;font-family:var(--mono);color:var(--text);margin-bottom:.25rem;letter-spacing:.02em;}
+.prog-ex{font-size:.7rem;color:var(--text3);font-family:var(--mono);margin-bottom:.35rem;}
+.prog-why{font-size:.8rem;color:var(--text2);line-height:1.58;}
+.prog-tip{margin-top:.4rem;font-size:.75rem;color:var(--teal);line-height:1.5;}
+.type-tag{font-size:.6rem;font-weight:700;padding:.12rem .4rem;border-radius:99px;float:right;margin-left:.4rem;}
+
+/* EXERCISE */
+.ex-step{display:flex;gap:.65rem;padding:.65rem 0;border-bottom:1px solid var(--border);}
+.ex-step:last-child{border-bottom:none;}
+.step-n{width:20px;height:20px;border-radius:50%;background:var(--bg4);color:var(--text2);
+  font-size:.65rem;font-weight:800;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
+.step-t{font-size:.82rem;color:var(--text2);line-height:1.58;}
+.step-t strong{color:var(--text);}
+
+/* Q&A */
+#qa{margin-top:1.25rem;border:1px solid var(--border2);border-radius:var(--radius);overflow:hidden;}
+.qa-hd{display:flex;align-items:center;justify-content:space-between;padding:.7rem 1rem;
+  cursor:pointer;background:var(--bg2);user-select:none;}
+.qa-hd-t{font-size:.84rem;font-weight:700;display:flex;align-items:center;gap:.5rem;}
+.qa-pill{font-size:.6rem;font-weight:700;padding:.12rem .42rem;border-radius:99px;background:var(--teal);color:#000;}
+.qa-bd{display:none;padding:.9rem;background:var(--bg);}
+.qa-bd.op{display:block;}
+.qa-sugg{display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.65rem;}
+.qa-chip{padding:.28rem .6rem;border-radius:99px;border:1px solid var(--border2);
+  background:var(--bg2);font-size:.7rem;color:var(--text2);cursor:pointer;
+  font-family:var(--font);transition:all .12s;}
+.qa-chip:hover{color:var(--text);border-color:var(--teal);}
+.qa-msgs{display:flex;flex-direction:column;gap:.6rem;margin-bottom:.6rem;
+  max-height:300px;overflow-y:auto;scroll-behavior:smooth;}
+.qa-msgs::-webkit-scrollbar{width:3px;}
+.qa-msgs::-webkit-scrollbar-thumb{background:var(--bg5);}
+.qm{padding:.65rem .8rem;border-radius:6px;font-size:.82rem;line-height:1.62;}
+.qm.user{background:var(--bg4);color:var(--text);align-self:flex-end;max-width:88%;}
+.qm.ai{background:var(--bg2);border:1px solid var(--border);color:var(--text2);}
+.qm.err{background:rgba(255,34,85,.08);border:1px solid rgba(255,34,85,.18);color:#ff6688;}
+.qa-row{display:flex;gap:.4rem;}
+.qa-in{flex:1;padding:.5rem .7rem;border-radius:6px;border:1px solid var(--border2);
+  background:var(--bg2);color:var(--text);font-size:.82rem;font-family:var(--font);outline:none;}
+.qa-in:focus{border-color:var(--teal);}
+.qa-send{padding:.5rem .9rem;border-radius:6px;border:none;background:var(--teal);
+  color:#000;font-weight:700;cursor:pointer;font-size:.78rem;font-family:var(--font);transition:opacity .15s;}
+.qa-send:disabled{opacity:.35;cursor:default;}
+
+/* MATRIX */
+#matrix{margin-top:2rem;padding-top:1.5rem;border-top:1px solid var(--border);}
+#matrix.hidden{display:none;}
+.mtx-wrap{overflow-x:auto;}
+.mtx{border-collapse:collapse;width:100%;font-size:.74rem;min-width:680px;}
+.mtx th{padding:.45rem .55rem;background:var(--bg2);border:1px solid var(--border);
+  font-size:.62rem;font-weight:700;color:var(--text3);text-transform:uppercase;
+  white-space:nowrap;position:sticky;top:52px;}
+.mtx th:first-child{text-align:left;min-width:140px;}
+.mtx td{padding:.42rem .55rem;border:1px solid var(--border);text-align:center;}
+.mtx tbody tr:hover td{background:var(--bg3);}
+.mtx .fh td{background:var(--bg2);font-weight:700;font-size:.67rem;text-align:left;padding:.3rem .55rem;}
+.mtx .sn{text-align:left;font-weight:600;color:var(--text);white-space:nowrap;}
+
+/* MOBILE NAV */
+#mob-nav{display:none;padding:.6rem 1rem;border-bottom:1px solid var(--border);background:var(--bg2);}
+#mob-nav select{width:100%;padding:.45rem .6rem;border-radius:6px;
+  background:var(--bg3);border:1px solid var(--border2);color:var(--text);
+  font-size:.84rem;font-family:var(--font);outline:none;}
+
+@media(max-width:768px){
+  #sidebar{display:none;}
+  #mob-nav{display:block;}
+  #main{padding:1rem;}
+  .sh-name{font-size:1.5rem;}
+}
+@media(max-width:500px){
+  .fam-tabs{display:none;}
+  #nav{gap:.3rem;}
+}
+</style>
+</head>
+<body>
+
+<nav id="nav">
+  <div class="nav-logo"><div class="nav-dot"></div>ScaleNav</div>
+  <div class="fam-tabs" id="famTabs"></div>
+  <div class="nav-right">
+    <select id="keySel" class="nsel"></select>
+  </div>
+</nav>
+
+<div id="mob-nav"><select id="mobSel"></select></div>
+
+<div id="app">
+  <aside id="sidebar"><div id="sbContent"></div></aside>
+  <main id="main">
+    <div id="sh"></div>
+    <div id="fb-sec"></div>
+    <div id="tabs"></div>
+    <div id="qa"></div>
+    <div id="matrix" class="hidden"></div>
+  </main>
+</div>
+
+<script>
+// ═══════════════════ CONSTANTS ═══════════════════════════════════
+
+const FAM_META = [
+  {id:'diatonic', label:'Major Modes',  color:'#1a6eff'},
+  {id:'harmonic', label:'Harmonic Min', color:'#ff6b2b'},
+  {id:'melodic',  label:'Melodic Min',  color:'#a855f7'},
+  {id:'penta',    label:'Pentatonic',   color:'#00ddc0'},
+  {id:'exotic',   label:'Exotic',       color:'#ff2277'},
+];
+
+// STRINGS: standard tuning, top of diagram = high e
+const STRINGS = [
+  {open:4,lbl:'e'},{open:11,lbl:'B'},{open:7,lbl:'G'},
+  {open:2,lbl:'D'},{open:9,lbl:'A'},{open:4,lbl:'E'},
+];
+
+const NOTES_SHARP = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const NOTES_FLAT  = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
+const FLAT_KEYS   = new Set([1,3,5,8,10]);
+const KEYS = [
+  {n:'C',s:0},{n:'C♯/D♭',s:1},{n:'D',s:2},{n:'E♭',s:3},{n:'E',s:4},
+  {n:'F',s:5},{n:'F♯/G♭',s:6},{n:'G',s:7},{n:'A♭',s:8},
+  {n:'A',s:9},{n:'B♭',s:10},{n:'B',s:11}
+];
+
+const FB_POS = [
+  {lbl:'Full',  s:0, n:13},
+  {lbl:'Open',  s:0, n:5},
+  {lbl:'2nd',   s:2, n:5},
+  {lbl:'5th',   s:4, n:5},
+  {lbl:'7th',   s:6, n:5},
+  {lbl:'9th',   s:7, n:5},
+  {lbl:'12th',  s:12,n:5},
+];
+
+// ═══════════════════ SCALE DATA ══════════════════════════════════
+// Fields: id, fam, name, sub, iv[], sm[], ct[] (chord tone semis),
+//         quality, flavor, vs (comparison), progressions[], exercise[]
+// sm[] verified against correct interval formulas
+
+const SCALES = [
+/* ── DIATONIC MAJOR MODES ──────────────────────────────────── */
+{id:'ionian',fam:'diatonic',name:'Ionian',sub:'The Major Scale',
+ iv:['1','2','3','4','5','6','7'],sm:[0,2,4,5,7,9,11],ct:[0,4,7,11],quality:'major',
+ flavor:'The foundation of Western music — bright, complete, and resolved. Every other scale on this list is defined by its distance from Ionian. You already know this one cold.',
+ vs:'Major pentatonic (1 2 3 5 6) is Ionian minus the 4 and 7. Those two notes introduce tension — removing them leaves only the resolved, melodic tones.',
+ progs:[
+   {ch:'I – IV – V – I',ex:'C – F – G – C',
+    why:'Classic tonal cadence — all three chords are diatonic to the major scale and establish a clear key center.',
+    tip:'Target the 3rd (E over C) on the I chord. That single note confirms major — it\'s the most important note in tonal music.',type:'tonal'},
+   {ch:'I – vi – IV – V',ex:'C – Am – F – G',
+    why:'The most common pop/rock progression. All four chords live inside C major.',
+    tip:'Try playing Ionian over all four chords. Then replace the 4 and 7 with silence — that\'s your pentatonic safety net.',type:'tonal'},
+ ],
+ ex:[
+   {s:'Play C major one octave on the high two strings (B and e). Ascending: 5–7–5–7–5–7–8–5–8. Descending reversed. <strong>This is your reference shape.</strong>'},
+   {s:'On a I–IV–V–I in C, target the 3rd of each chord: <strong>E over C, A over F, B over G.</strong> This is note-targeting, the core skill of a guitarist who thinks in intervals.'},
+ ]
+},
+{id:'dorian',fam:'diatonic',name:'Dorian',sub:'Mode II — Bright Minor',
+ iv:['1','2','♭3','4','5','6','♭7'],sm:[0,2,3,5,7,9,10],ct:[0,3,7,10],quality:'minor',
+ flavor:'Minor but hopeful. The ♭3 and ♭7 give it a minor feel, but the natural 6th keeps it bright and groove-oriented. Jazz funk, Santana, neo-soul, modal jazz — Dorian is everywhere.',
+ vs:'Compare to natural minor (Aeolian): Dorian has a natural 6th, Aeolian has a ♭6. That one note separates "groovy minor" from "sad minor".',
+ progs:[
+   {ch:'im7 – IV7',ex:'Dm7 – G7 (D Dorian)',
+    why:'The IV7 chord contains the natural 6th (B in D Dorian) — the characteristic note. This two-chord vamp establishes Dorian without ever resolving to a tonic major.',
+    tip:'Land on B (6th degree, 4th fret A string) when the G7 arrives. That\'s the note that proves you\'re in Dorian, not minor.',type:'modal'},
+ ],
+ ex:[
+   {s:'Vamp on Dm7 – G7. <strong>Find the B natural</strong> (open B string or 4th fret A string). Land on it every time G7 arrives.'},
+   {s:'Play the same lick over Am (natural minor) then Dm (Dorian). The B♭ vs B natural is everything. <strong>Hear the shift from dark to bright-minor.</strong>'},
+ ]
+},
+{id:'phrygian',fam:'diatonic',name:'Phrygian',sub:'Mode III — Dark Spanish',
+ iv:['1','♭2','♭3','4','5','♭6','♭7'],sm:[0,1,3,5,7,8,10],ct:[0,3,7,10],quality:'minor',
+ flavor:'Dark, Spanish, flamenco drama. The ♭2 lives just one semitone above the root — that half-step below creates unmistakable Mediterranean tension. Metal, flamenco, Middle Eastern music.',
+ vs:'Natural minor with ♭2 added and 6 lowered to ♭6. Two changes, dramatically different character. The ♭2 is everything.',
+ progs:[
+   {ch:'i – ♭II',ex:'Em – F (E Phrygian)',
+    why:'The defining Phrygian cadence — resolving from the ♭II major chord back to the minor tonic. Flamenco and metal live here.',
+    tip:'Slide or hammer from F (♭2, 1st fret low E) down to E (open). That half-step descent IS Phrygian.',type:'modal'},
+ ],
+ ex:[
+   {s:'Practice this riff on the low E string: open E → 1st fret F → open E. <strong>That single half-step is the entire Phrygian story.</strong>'},
+   {s:'Improvise over Em using E Phrygian. Hit F (♭2) prominently, then bend or slide back to E. Add C (♭6) as a dark color on the top strings.'},
+ ]
+},
+{id:'lydian',fam:'diatonic',name:'Lydian',sub:'Mode IV — Dreamy Major',
+ iv:['1','2','3','♯4','5','6','7'],sm:[0,2,4,6,7,9,11],ct:[0,4,7,11],quality:'major',
+ flavor:'Dreamy, floating, otherworldly. The ♯4 raises the 4th a half step and lifts the entire scale beyond ordinary major into something cinematic and unresolved. Film scores, Satriani, Vai.',
+ vs:'Major scale with one change: F becomes F♯ (in C Lydian). Remove the 4th\'s grounding effect and float.',
+ progs:[
+   {ch:'Imaj7 – II',ex:'Cmaj7 – D (C Lydian)',
+    why:'The II major chord contains the ♯4 (F♯ in C) and is the characteristic Lydian move. Moving between these two chords establishes the floating, unresolved Lydian color.',
+    tip:'Use the ♯4 (F♯) as a melodic peak. Bend up to it slowly — it creates tension that doesn\'t quite want to resolve.',type:'modal'},
+ ],
+ ex:[
+   {s:'Play C major. Now change only one note: F to F♯. <strong>Hear the shift from grounded to floating.</strong> That single half-step is Lydian.'},
+   {s:'Vamp on Cmaj7 – D. Target F♯ as a melodic peak. Bend from F up to F♯ for instant Lydian color. Then compare: resolve it back to F and feel how "earthbound" that sounds.'},
+ ]
+},
+{id:'mixolydian',fam:'diatonic',name:'Mixolydian',sub:'Mode V — Bluesy Major',
+ iv:['1','2','3','4','5','6','♭7'],sm:[0,2,4,5,7,9,10],ct:[0,4,7,10],quality:'dominant',
+ flavor:'Bluesy major — sounds like major but with an unresolved, rocking edge. The ♭7 turns a stable major into a dominant 7th sound that\'s full of forward motion. Hendrix, Clapton, AC/DC.',
+ vs:'Major scale with one change: natural 7 becomes ♭7. Turns a stable tonic into a dominant 7th — always reaching for resolution.',
+ progs:[
+   {ch:'I7 – ♭VII – IV',ex:'G7 – F – C (G Mixolydian)',
+    why:'Classic rock move — the ♭VII chord (F in G) comes directly from the Mixolydian scale and is impossible in major. That chord is the signature.',
+    tip:'Target F (♭7, 1st fret low E string in G) and hammer it repeatedly. That\'s the Hendrix "Purple Haze" DNA.',type:'modal'},
+   {ch:'I7 – IV7',ex:'A7 – D7',
+    why:'Blues-rock shuffle. Both dominant 7th chords accommodate A Mixolydian throughout.',
+    tip:'Bend from G (♭7) up to A (root) — a full step bend on the G string. The defining Mixolydian guitar move.',type:'tonal'},
+ ],
+ ex:[
+   {s:'Play G major, then lower just the F♯ to F. <strong>Hear the shift from "clean major" to "classic rock".</strong> That\'s it. That\'s Mixolydian.'},
+   {s:'Over G7, bend from F (♭7) up to G (root) on the G string. Then play down through the scale to the 3rd (B). This lick outlines the entire dominant sound.'},
+ ]
+},
+{id:'aeolian',fam:'diatonic',name:'Aeolian',sub:'Natural Minor / Mode VI',
+ iv:['1','2','♭3','4','5','♭6','♭7'],sm:[0,2,3,5,7,8,10],ct:[0,3,7,10],quality:'minor',
+ flavor:'Sad, dark, complete. The default minor scale in Western music — ballads, metal, cinematic scores. When someone says "minor scale" without specifying, this is what they mean.',
+ vs:'The "standard" minor. Dorian brightens it with natural 6; Phrygian darkens it further with ♭2. Aeolian sits in the middle — the pure minor.',
+ progs:[
+   {ch:'i – ♭VI – ♭VII – i',ex:'Am – F – G – Am',
+    why:'The most common natural minor progression in rock. All three chords are diatonic to A minor. The ♭VI (F) and ♭VII (G) are the distinguishing chords.',
+    tip:'Target F (♭6) as a melodic peak on the ♭VI chord — the note that confirms you\'re in natural minor, not Dorian.',type:'tonal'},
+ ],
+ ex:[
+   {s:'Play A natural minor (A B C D E F G). Raise G to G♯. <strong>That\'s harmonic minor</strong> — hear the V chord strengthen. Raise F to F♯ too and you\'re in melodic minor.'},
+   {s:'Improvise over Am – F – G. <strong>Target F (♭6) whenever F chord arrives.</strong> That dark note defines natural minor and signals the sadness in the scale.'},
+ ]
+},
+{id:'locrian',fam:'diatonic',name:'Locrian',sub:'Mode VII — Diminished',
+ iv:['1','♭2','♭3','4','♭5','♭6','♭7'],sm:[0,1,3,5,6,8,10],ct:[0,3,6,10],quality:'diminished',
+ flavor:'Unstable, tense, and rarely used as a tonic. The ♭5 destroys stability at the root — Locrian almost never functions as a home key. Its primary use: the half-diminished ii chord in minor ii–V–i progressions.',
+ vs:'The most altered diatonic mode — 5 of 7 notes are flatted compared to Ionian. Even the 5th is diminished. No major or minor triad can be built on the tonic.',
+ progs:[
+   {ch:'iim7♭5 – V7 – im',ex:'Bm7♭5 – E7 – Am (in A minor)',
+    why:'Locrian\'s correct context: as the ii chord (m7♭5) in a minor ii–V–i. You\'re not soloing in Locrian over a tonic — you\'re using it to color the passing chord.',
+    tip:'Play B Locrian over Bm7♭5 only. When E7 arrives, switch to Phrygian Dominant or altered scale. Resolve to Am naturally.',type:'tonal'},
+ ],
+ ex:[
+   {s:'In A minor, play the ii–V–i: Bm7♭5 – E7 – Am. <strong>Use B Locrian ONLY over the Bm7♭5.</strong> Notice how unstable it feels — that\'s intentional. The tension resolves on Am.'},
+   {s:'Find the tritone in B Locrian: B (root) and F (♭5). Practice resolving it inward to C and E (resolution). This voice-leading is the heart of minor ii–V–i.'},
+ ]
+},
+
+/* ── HARMONIC MINOR FAMILY ─────────────────────────────────── */
+{id:'harm-min',fam:'harmonic',name:'Harmonic Minor',sub:'Raised-7th Minor',
+ iv:['1','2','♭3','4','5','♭6','7'],sm:[0,2,3,5,7,8,11],ct:[0,3,7,11],quality:'minor',
+ flavor:'Dramatic, classical, exotic. The augmented 2nd interval between ♭6 and 7 is instantly recognizable — Bach, Baroque counterpoint, flamenco, and metal shred all use it for that unmistakable tension.',
+ vs:'Natural minor with the 7th raised by a half step. The raised 7th creates a leading tone (strong pull to the root) and an exotic augmented 2nd gap between ♭6 and 7.',
+ progs:[
+   {ch:'im – V7 – im',ex:'Dm – A7 – Dm (D harmonic minor)',
+    why:'The V7 chord (A7) is only possible because of the raised 7th (C♯). Natural minor gives you a weak minor v chord — harmonic minor gives you the dominant 7th that resolves powerfully.',
+    tip:'The C♯ (major 7th) to D (root) is the leading tone. Target it as a melodic peak before resolving to the root.',type:'tonal'},
+ ],
+ ex:[
+   {s:'Play D natural minor. Raise C to C♯. <strong>Hear the leading tone want to resolve upward to D.</strong> That single change is the entire point of harmonic minor.'},
+   {s:'Melodically jump from B♭ (♭6, 6th fret high e) up to C♯ (7th, 9th fret B string) in D. <strong>That augmented 2nd leap is the exotic signature interval of this scale.</strong>'},
+ ]
+},
+{id:'loc-n6',fam:'harmonic',name:'Locrian ♮6',sub:'Mode II of Harmonic Minor',
+ iv:['1','♭2','♭3','4','♭5','6','♭7'],sm:[0,1,3,5,6,9,10],ct:[0,3,6,10],quality:'diminished',
+ flavor:'Half-diminished with a natural 6th — slightly less gloomy than standard Locrian. Jazz musicians prefer this over m7♭5 chords for better melodic options than standard Locrian provides.',
+ vs:'Locrian with the ♭6 raised to natural 6. The natural 6 opens up more melodic possibilities while keeping the half-diminished character.',
+ progs:[
+   {ch:'iim7♭5 – V7alt – im',ex:'Em7♭5 – A7alt – Dm (D harmonic minor context)',
+    why:'Locrian ♮6 is the ii chord in minor ii–V–i derived from harmonic minor. The natural 6th (C♯ in E context, the raised 7 of D harmonic minor) is the key differentiating note.',
+    tip:'Compare E Locrian and E Locrian ♮6 over Em7♭5. The natural C♯ makes the scale both brighter and more specifically functional in the harmonic minor context.',type:'tonal'},
+ ],
+ ex:[
+   {s:'Play E Locrian: E F G A B♭ C D. Now raise C to C♯ (Locrian ♮6). <strong>One note, less darkness, more jazz.</strong>'},
+   {s:'Use E Locrian ♮6 over Em7♭5 in the progression Em7♭5 – A7 – Dm. Focus on smooth voice leading from the C♯ downward into the A7 chord.'},
+ ]
+},
+{id:'ion-s5',fam:'harmonic',name:'Ionian ♯5',sub:'Mode III of Harmonic Minor',
+ iv:['1','2','3','4','♯5','6','7'],sm:[0,2,4,5,8,9,11],ct:[0,4,8,11],quality:'augmented',
+ flavor:'Major with an augmented 5th — mysterious and unresolved. The ♯5 replaces the stable perfect 5th with an augmented interval, creating a maj7♯5 tonic chord that always feels slightly airborne.',
+ vs:'Major scale with the 5th raised a half step. The loss of the stable perfect 5th is immediately audible — gravity disappears.',
+ progs:[
+   {ch:'Imaj7♯5 (tonic drone)',ex:'E♭maj7♯5 chord (in D harmonic minor context)',
+    why:'This scale functions as the III chord within harmonic minor harmony. It is best explored over a maj7♯5 chord, where the ♯5 is an actual chord tone, not a tension.',
+    tip:'Let the ♯5 (B in E♭ context) ring clearly — it\'s the chord tone, not an avoid note. The scale only feels "strange" because the 5th is augmented.',type:'modal'},
+ ],
+ ex:[
+   {s:'Play C major. Raise the G to G♯. <strong>Feel the stable 5th disappear.</strong> The scale no longer has a clear resting point — that\'s Ionian ♯5.'},
+   {s:'Hold a Cmaj7♯5 chord and melodically trace the scale above it. Target G♯ (♯5) as a color tone and resolve it upward to A (6th) or downward to G (avoid).'},
+ ]
+},
+{id:'dor-s4',fam:'harmonic',name:'Dorian ♯4',sub:'Mode IV of Harmonic Minor',
+ iv:['1','2','♭3','♯4','5','6','♭7'],sm:[0,2,3,6,7,9,10],ct:[0,3,7,10],quality:'minor',
+ flavor:'Dorian with an exotic tritone — the ♯4 creates a diminished 5th from the root, adding mysterious tension to an otherwise groove-friendly minor scale.',
+ vs:'Dorian with the 4th raised a half step. A tritone now lives between root and ♯4 (6 semitones), adding harmonic instability to the Dorian framework.',
+ progs:[
+   {ch:'im7 over a static vamp',ex:'Fm7 (F Dorian ♯4)',
+    why:'Dorian ♯4 is most effective as a melodic color over a single minor 7th chord. The ♯4 adds a chromatic surprise within the groove.',
+    tip:'Use the ♯4 (B♮ in F context) as a passing tone between ♭3 (A♭) and 5 (C). Don\'t resolve it — let it create momentary tension and then move through it.',type:'modal'},
+ ],
+ ex:[
+   {s:'Play F Dorian, then raise B♭ to B♮. <strong>That tritone between F and B is the new tension.</strong> Practice moving from ♭3 (A♭) up through ♯4 (B♮) to 5 (C) as a chromatic passage.'},
+ ]
+},
+{id:'phry-dom',fam:'harmonic',name:'Phrygian Dominant',sub:'Mode V of Harmonic Minor',
+ iv:['1','♭2','3','4','5','♭6','♭7'],sm:[0,1,4,5,7,8,10],ct:[0,4,7,10],quality:'dominant',
+ flavor:'Spanish fire, flamenco, Middle Eastern drama. A dominant 7th chord (1 3 5 ♭7) combined with a half-step approach from below (♭2). The defining scale of flamenco guitar and countless film scores.',
+ vs:'Phrygian (pure minor) with the ♭3 raised to a natural 3rd. Now you have a minor 2nd above the root AND a major 3rd — the combination is the entire exotic character.',
+ progs:[
+   {ch:'V – i (Andalusian resolution)',ex:'E7 – Am (E Phrygian Dominant)',
+    why:'E Phrygian Dominant is the V chord scale in A harmonic minor. Over E7, before resolving to Am — this is its primary harmonic context.',
+    tip:'Target F (♭2, 1st fret low E) melodically before landing on E (root) or G♯ (3rd). The approach from below is everything.',type:'tonal'},
+ ],
+ ex:[
+   {s:'<strong>The flamenco gesture:</strong> on the low E string, play: open E – 1st fret F – open E. This ♭2→root motion is the entire foundation of Spanish guitar style.'},
+   {s:'Now expand: from that F slide up to G♯ (major 3rd, 4th fret) — the augmented 2nd leap. These two moves (♭2 and major 3rd) are the scale\'s entire personality.'},
+ ]
+},
+{id:'lyd-s2',fam:'harmonic',name:'Lydian ♯2',sub:'Mode VI of Harmonic Minor',
+ iv:['1','♯2','3','♯4','5','6','7'],sm:[0,3,4,6,7,9,11],ct:[0,4,7,11],quality:'major',
+ flavor:'Lydian taken to an extreme — two augmented 2nd leaps (from root to ♯2, and within the augmented interval structure) plus the ♯4 for maximum exotic color. Highly specific harmonic context.',
+ vs:'Lydian with the 2nd raised a half step to ♯2. Now there\'s both an augmented 2nd from the root and a tritone at the 4th. Very exotic, very specific.',
+ progs:[
+   {ch:'Maj7 drone (VI in harm. minor)',ex:'Amaj7 drone (in D harmonic minor)',
+    why:'Lydian ♯2 appears as the VI chord within harmonic minor harmony. Best explored as a single-chord color over a major 7th drone.',
+    tip:'The ♯2 (B♯/C in A context) is the most striking note. Let it breathe against the maj7 chord — the augmented 2nd from the root is immediately exotic.',type:'modal'},
+ ],
+ ex:[
+   {s:'Start with A Lydian (A B C♯ D♯ E F♯ G♯). Raise B to B♯ (= C♮). <strong>You now have two adjacent half-step clusters: B♯–C♯ and D♯–E at the bottom of the scale.</strong>'},
+ ]
+},
+{id:'ultralocrian',fam:'harmonic',name:'Ultralocrian',sub:'Mode VII of Harmonic Minor',
+ iv:['1','♭2','♭3','♭4','♭5','♭6','♭♭7'],sm:[0,1,3,4,6,8,9],ct:[0,3,6,9],quality:'diminished',
+ flavor:'Maximum dissonance. The ♭♭7 (diminished 7th = enharmonic major 6th) and ♭4 create a fully diminished tonic chord. Almost exclusively used over diminished 7th chords in strict harmonic minor contexts.',
+ vs:'More extreme than Locrian — the 4th is also diminished (♭4 = enharmonic major 3rd), and the 7th is doubly flatted. Every interval is compressed. Pure instability.',
+ progs:[
+   {ch:'dim7 chord (VII° in harm. minor)',ex:'C♯°7 chord (C♯ Ultralocrian in D harm. minor)',
+    why:'Ultralocrian functions as the VII°7 chord in harmonic minor. Fully diminished 7th chords can resolve to the tonic (i) by half-step voice leading in all four voices.',
+    tip:'Every note in this scale creates tension against the underlying dim7 chord. That\'s by design — find smooth half-step resolutions outward when the chord resolves.',type:'tonal'},
+ ],
+ ex:[
+   {s:'Play C♯ Ultralocrian over a C♯°7 chord. <strong>Notice every interval is compressed or diminished.</strong> Identify the ♭5 (G) and ♭♭7 (A♮ — enharmonic B♭♭). Resolve each by a half step when the chord resolves to Dm.'},
+ ]
+},
+
+/* ── MELODIC MINOR FAMILY ──────────────────────────────────── */
+{id:'mel-min',fam:'melodic',name:'Melodic Minor',sub:'Jazz Minor (ascending only in jazz)',
+ iv:['1','2','♭3','4','5','6','7'],sm:[0,2,3,5,7,9,11],ct:[0,3,7,11],quality:'minor',
+ flavor:'Minor at heart but bright and sophisticated — the jazz minor sound. Only one note separates it from major (the ♭3), yet it feels distinctly minor. Used over m(maj7) chords in jazz.',
+ vs:'Major scale with just the 3rd lowered. Classical convention descends as natural minor; jazz convention (used here) keeps it ascending throughout.',
+ progs:[
+   {ch:'im(maj7) vamp',ex:'Dm(maj7) chord',
+    why:'The tonic chord is a minor-major 7th — the raised 7th (C♯) clashing with the minor 3rd (F) is the characteristic jazz-minor sound.',
+    tip:'The major 7th (C♯ in D context) wants to resolve upward to the root (D). Use it as a melodic tension note over the im(maj7) chord.',type:'modal'},
+ ],
+ ex:[
+   {s:'Play D natural minor, then raise both C to C♯ and B♭ to B natural. <strong>You now have D melodic minor (jazz).</strong> Compare: it\'s almost D major, but with C instead of C♯... wait, no — C♯ is there. The only difference from D major is the F instead of F♯.'},
+   {s:'Improvise over Dm(maj7). <strong>Target C♯ (major 7th) as a dissonant melodic color.</strong> It creates tension that resolves beautifully when you land on D (root).'},
+ ]
+},
+{id:'dor-b2',fam:'melodic',name:'Dorian ♭2',sub:'Mode II / Phrygian ♮6',
+ iv:['1','♭2','♭3','4','5','6','♭7'],sm:[0,1,3,5,7,9,10],ct:[0,3,7,10],quality:'minor',
+ flavor:'Dorian with a Spanish edge — the ♭2 adds darkness and exoticism while the natural 6th prevents full Phrygian gloom. Evocative, moody, modal.',
+ vs:'Correctly called both "Dorian ♭2" (Dorian with lowered 2nd) and "Phrygian ♮6" (Phrygian with raised 6th). Either description works.',
+ progs:[
+   {ch:'im7(♭9) vamp',ex:'Dsus♭9 or Dm7 drone (D Dorian ♭2)',
+    why:'The ♭2 implies a ♭9 coloring over a minor 7th chord. Best used as a modal color over a static chord, not in functional tonal progressions.',
+    tip:'Let the ♭2 (E♭ in D context) ring prominently — it\'s the scale\'s whole point. The natural 6th (B) then provides contrast, brightening the modal color.',type:'modal'},
+ ],
+ ex:[
+   {s:'Vamp on Dm. Play E♭ (♭2, 1st fret D string in D context) prominently. <strong>Hear how it darkens Dorian without going full Phrygian.</strong> Then hit B natural (6th) for the brightness contrast.'},
+ ]
+},
+{id:'lyd-aug',fam:'melodic',name:'Lydian Augmented',sub:'Mode III of Melodic Minor',
+ iv:['1','2','3','♯4','♯5','6','7'],sm:[0,2,4,6,8,9,11],ct:[0,4,8,11],quality:'augmented',
+ flavor:'Lydian pushed to cosmic territory — both the 4th AND the 5th are raised. Celestial, floating, surreal. Over augmented maj7 chords. Coltrane "Impressions" territory.',
+ vs:'Lydian with ♯5 added to the existing ♯4. Two altered scale degrees means no stable 5th and a tritone at the 4th — maximum major-mode instability.',
+ progs:[
+   {ch:'maj7♯5 chord vamp',ex:'Cmaj7♯5 chord',
+    why:'The tonic chord is augmented major 7th — the ♯5 is a chord tone, not a tension. Best over augmented major 7th chords in modal jazz or film-score contexts.',
+    tip:'The ♯4 AND ♯5 together create a surreal quality. Let melodic lines breathe over long note values — this scale rewards slow, spacious playing.',type:'modal'},
+ ],
+ ex:[
+   {s:'Play C Lydian (with F♯). Now raise G to G♯. <strong>Feel Lydian\'s floating quality intensify into something almost gravity-free.</strong> There\'s no stable 5th to anchor you.'},
+ ]
+},
+{id:'lyd-dom',fam:'melodic',name:'Lydian Dominant',sub:'Overtone / Mode IV of Melodic Minor',
+ iv:['1','2','3','♯4','5','6','♭7'],sm:[0,2,4,6,7,9,10],ct:[0,4,7,10],quality:'dominant',
+ flavor:'The premier jazz dominant scale — Lydian\'s dreamy ♯4 in the low range, Mixolydian\'s unresolved ♭7 at the top. Perfect over dom7♯11 chords and tritone substitutions.',
+ vs:'Major scale with both ♯4 AND ♭7. Combines Lydian color (♯4) with Mixolydian dominance (♭7) — the most sophisticated dominant sound in jazz.',
+ progs:[
+   {ch:'I7♯11 – Imaj7',ex:'G7♯11 – Cmaj7',
+    why:'Lydian Dominant is specifically for dominant 7♯11 chords (♯4 = ♯11). The ♯4 creates a tritone that resolves inward when the tonic arrives.',
+    tip:'Over G7♯11: the C♯ (♯4/♯11) wants to resolve to C or D on the Cmaj7. Use it as your melodic peak before the resolution.',type:'tonal'},
+   {ch:'♭II7♯11 – Imaj7 (tritone sub)',ex:'D♭7♯11 – Cmaj7',
+    why:'Lydian Dominant is the tritone substitution scale. In D♭ Lydian Dominant, the ♯4 is G — the 5th of C. When D♭7 resolves to Cmaj7, the G flows into the tonic chord tone.',
+    tip:'Think of tritone subs as: your ♯4 (G in D♭) becomes the 5th of the destination (Cmaj7). The voice leading is built in.',type:'tonal'},
+ ],
+ ex:[
+   {s:'Over G7, play G Mixolydian. Now raise C to C♯. <strong>That one note — the ♯4 — takes you from "rock dominant" to "jazz dominant".</strong>'},
+   {s:'Target C♯ (♯4/♯11) as your melodic high point over G7♯11, then step down to B (3rd) as the tension releases. This two-note motion is the core jazz dominant phrase.'},
+ ]
+},
+{id:'mixo-b6',fam:'melodic',name:'Mixolydian ♭6',sub:'Hindu Scale / Mode V of Melodic Minor',
+ iv:['1','2','3','4','5','♭6','♭7'],sm:[0,2,4,5,7,8,10],ct:[0,4,7,10],quality:'dominant',
+ flavor:'Dominant with a haunting ♭6 — sounds major at first, then takes a dark turn. Eastern and cinematic. Used in Indian classical music (Kafi thaat) and jazz over dom7♭13 chords.',
+ vs:'Mixolydian with the 6th lowered. Adds minor color into a dominant framework — a major sound with an unexpected dark undertone at the 6th.',
+ progs:[
+   {ch:'I7(♭13) vamp',ex:'C7♭13 chord',
+    why:'The ♭6 = ♭13 in chord extension terms. This scale is specifically for dominant 7♭13 chords where the ♭13 is desired as a color tone.',
+    tip:'Target A♭ (♭6/♭13 in C context) over the C7 chord. It sounds like a major chord that suddenly goes minor — that surprise IS the point.',type:'modal'},
+ ],
+ ex:[
+   {s:'Play C Mixolydian over a C7 chord. Change one note: A to A♭. <strong>Hear the unexpected darkness entering the dominant sound.</strong> That\'s Mixolydian ♭6.'},
+ ]
+},
+{id:'loc-n2',fam:'melodic',name:'Locrian ♮2',sub:'Half-Dim. / Mode VI of Melodic Minor',
+ iv:['1','2','♭3','4','♭5','♭6','♭7'],sm:[0,2,3,5,6,8,10],ct:[0,3,6,10],quality:'diminished',
+ flavor:'Half-diminished with a natural 2nd — more singable and melodically useful than standard Locrian for m7♭5 chords. The preferred jazz choice over the half-diminished chord.',
+ vs:'Locrian with the 2nd raised from ♭2 to natural 2. This single change makes it considerably more melodically accessible while retaining the half-diminished quality.',
+ progs:[
+   {ch:'iim7♭5 – V7alt – im(maj7)',ex:'Em7♭5 – A7alt – Dm(maj7)',
+    why:'Locrian ♮2 is the ii chord in the melodic minor ii–V–i. The natural 2nd (F♯ in E context) offers better voice leading into the V7 chord than the Locrian ♭2 does.',
+    tip:'From the natural 2nd (F♯), descend a half step to F♮ when the A7alt chord arrives. That chromatic connection is the voice-leading advantage over standard Locrian.',type:'tonal'},
+ ],
+ ex:[
+   {s:'Compare E Locrian (F natural above root) with E Locrian ♮2 (F♯ above root). <strong>The F♯ immediately suggests richer melodic possibilities</strong> and smoother resolution into the V7.'},
+ ]
+},
+{id:'altered',fam:'melodic',name:'Altered Scale',sub:'Super Locrian / Mode VII of Mel. Minor',
+ iv:['1','♭2','♯2','3','♭5','♭6','♭7'],sm:[0,1,3,4,6,8,10],ct:[0,4,7,10],quality:'dominant',
+ flavor:'Maximum jazz tension. Contains ♭9, ♯9, ♭11/♯11, ♭13 simultaneously — every possible alteration against the underlying dominant chord. Exclusively for V7alt before resolving to I.',
+ vs:'Every non-chord-tone is altered. The ♭2=♭9, ♯2=♯9, ♭5=♭11, ♭6=♭13. Only the chord tones (1, 3, 7) remain intact. Pure tension awaiting release.',
+ progs:[
+   {ch:'V7alt – Imaj7',ex:'G7alt – Cmaj7',
+    why:'The altered scale is used exclusively on the dominant chord immediately before resolving to the tonic major. All tensions release when Cmaj7 arrives.',
+    tip:'Over G7alt: the A♭ (♭9) resolves down to G (root of Cmaj7); the B♭ (♯9) resolves down to A (2nd); the D♭ (♭5) resolves to C or E. The resolution writes itself.',type:'tonal'},
+ ],
+ ex:[
+   {s:'Over G7, play just three notes: A♭ (♭9), B♭ (♯9), D♭ (♭5). <strong>Maximum jazz tension in three notes.</strong> Then resolve each note downward by step when Cmaj7 arrives.'},
+   {s:'Practice G altered scale, then play a G7 arpeggio (G – B – D – F). <strong>Notice the scale surrounds the chord tones with alterations</strong> — every scale note pushes toward a chord tone.'},
+ ]
+},
+
+/* ── PENTATONIC & BLUES ────────────────────────────────────── */
+{id:'maj-penta',fam:'penta',name:'Major Pentatonic',sub:'Your Primary Reference',
+ iv:['1','2','3','5','6'],sm:[0,2,4,7,9],ct:[0,4,7],quality:'major',
+ flavor:'Universally musical — never clashes. Country, pop, rock, soul, blues — these 5 notes always work over major chords. When in doubt, start here.',
+ vs:'Ionian minus the 4th and 7th. Those two notes introduce tension against major chords. The pentatonic removes them, leaving only safe, melodic tones.',
+ progs:[
+   {ch:'I – IV – V',ex:'C – F – G',
+    why:'Major pentatonic works over all three chords in a major key — the 5 notes avoid all semitone clashes against any diatonic major chord.',
+    tip:'Play major pentatonic and make every note sound deliberate. If it sounds like noodling, slow down and target the root or 3rd of the current chord.',type:'tonal'},
+ ],
+ ex:[
+   {s:'Learn the major pentatonic box at the 5th fret (A root shape). <strong>This shape is your foundation for all other scales on this app.</strong>'},
+   {s:'Over a I–IV–V, change your starting note to match each chord\'s root. You\'re still playing the same scale pattern — but landing differently creates chord-tone targeting.'},
+ ]
+},
+{id:'min-penta',fam:'penta',name:'Minor Pentatonic',sub:'The Blues Backbone',
+ iv:['1','♭3','4','5','♭7'],sm:[0,3,5,7,10],ct:[0,3,7],quality:'minor',
+ flavor:'Raw, powerful, universal. Blues, rock, metal — the most-played 5 notes in guitar history. Works over minor chords and dominant 7th chords in a blues context.',
+ vs:'Natural minor minus the 2nd and ♭6. Simplifies to 5 powerful notes that work over minor and dominant 7th chords without complexity.',
+ progs:[
+   {ch:'12-bar blues (I7 – IV7 – V7)',ex:'A7 – D7 – E7',
+    why:'Minor pentatonic over a blues — the "wrong" scale that\'s right. Works because all three chords are dominant 7ths, the blues convention absorbs the minor/major tension as "blues feel".',
+    tip:'This only works in a blues context where all chords are dominant 7ths. Don\'t assume minor pentatonic works over a standard minor key progression the same way.',type:'tonal'},
+ ],
+ ex:[
+   {s:'Learn the minor pentatonic box at the 5th fret (A root on low E string). <strong>This is the most-played shape in rock and blues guitar.</strong>'},
+   {s:'Bend the ♭3 (C on the G string in A minor, 5th fret) up toward the 3rd (C♯) and hold. <strong>Don\'t fully resolve it — that bent tension is the blues sound.</strong>'},
+ ]
+},
+{id:'blues',fam:'penta',name:'Blues Scale',sub:'6-Note Minor Blues',
+ iv:['1','♭3','4','♭5','5','♭7'],sm:[0,3,5,6,7,10],ct:[0,3,7],quality:'minor',
+ flavor:'Minor pentatonic plus the ♭5 "blue note" squeezed between the 4th and 5th as a passing tone. That tritone note bent between degrees 4 and 5 IS the blues.',
+ vs:'Minor pentatonic with one addition: the ♭5 tritone. Don\'t land on it — bend through it between the 4th and 5th. It\'s a passing tone, not a destination.',
+ progs:[
+   {ch:'12-bar blues',ex:'A – D – E (all dominant 7ths)',
+    why:'Same context as minor pentatonic. The ♭5 adds the expressive "bent" character that defines traditional blues vocabulary.',
+    tip:'The ♭5 (E♭ in A) is ALWAYS a passing tone — approach it from below (D) and exit upward (E). Never land on it as a resting point.',type:'tonal'},
+ ],
+ ex:[
+   {s:'Start with minor pentatonic. Add one note: ♭5. In A: the E♭ between D (4th fret G string) and E (5th fret B string).'},
+   {s:'<strong>The signature blue-note bend:</strong> start on D (4th string, G string), bend up toward E♭, then continue bending to E. The ♭5 is the transition point — don\'t stop there.'},
+ ]
+},
+{id:'maj-blues',fam:'penta',name:'Major Blues Scale',sub:'6-Note Major Blues',
+ iv:['1','2','♭3','3','5','6'],sm:[0,2,3,4,7,9],ct:[0,4,7],quality:'major',
+ flavor:'Country, rockabilly, Southern rock. Major pentatonic with the ♭3 as a chromatic passing tone. That ♭3→3 slide between adjacent notes is the signature country-blues sound.',
+ vs:'Major pentatonic with ♭3 added between 2 and 3. The ♭3 is a passing note — slide or hammer from it into the major 3rd for the characteristic sound.',
+ progs:[
+   {ch:'I – IV – V',ex:'C – F – G',
+    why:'Major blues scale works over standard major progressions, adding the ♭3 as a chromatic color between the 2nd and major 3rd.',
+    tip:'The ♭3 is a passing tone — slide it into the 3rd, don\'t land on it. The motion ♭3→3 creates the "sweet with grit" country sound.',type:'tonal'},
+ ],
+ ex:[
+   {s:'Play C major pentatonic. Add E♭ between D (2nd) and E (3rd). That\'s the only addition.'},
+   {s:'<strong>The country lick:</strong> on the B string: hammer D (3rd fret) → E♭ (4th fret) → E (5th fret). The D→E♭→E hammer-on is the backbone of countless country guitar solos.'},
+ ]
+},
+{id:'egyptian',fam:'penta',name:'Egyptian',sub:'Suspended Pentatonic',
+ iv:['1','2','4','5','♭7'],sm:[0,2,5,7,10],ct:[0,5,7],quality:'dominant',
+ flavor:'Open, suspended, tonally ambiguous — no 3rd means no major or minor commitment. Floats freely over sus4 and dominant chords. Used in various world music traditions.',
+ vs:'Major pentatonic with the 3rd replaced by 4th and 6th replaced by ♭7. The absence of the 3rd creates tonal ambiguity.',
+ progs:[
+   {ch:'I7sus4 chord drone',ex:'G7sus4 or Gsus4',
+    why:'No 3rd in the scale matches the suspended 4th chord quality — both are ambiguous about major vs minor. The scale and chord agree to avoid the question.',
+    tip:'The absence of the 3rd IS the feature. Let the suspension breathe — don\'t resolve it. The ambiguity is the mood.',type:'modal'},
+ ],
+ ex:[
+   {s:'Play major pentatonic. Remove the 3rd. Replace it with the 4th. <strong>Notice how tonally uncommitted it feels</strong> — neither major nor minor.'},
+ ]
+},
+{id:'hirajoshi',fam:'penta',name:'Hirajoshi',sub:'Japanese Koto Scale',
+ iv:['1','2','♭3','5','♭6'],sm:[0,2,3,7,8],ct:[0,3,7],quality:'minor',
+ flavor:'Ancient Japanese koto pentatonic. The wide interval leap from ♭3 to 5 (a minor 3rd plus a whole step) creates the floating, meditative quality. Martial, pristine.',
+ vs:'5-note minor scale. The ♭6 (8 semitones, a minor 6th) at the top creates a distinctive Japanese quality absent from Western minor pentatonic.',
+ progs:[
+   {ch:'im – ♭VI vamp',ex:'Am – F drone',
+    why:'The ♭6 (F in A Hirajoshi) naturally implies the ♭VI chord. A two-chord drone between these establishes the Japanese atmosphere without complicating the modal feel.',
+    tip:'Leave space between notes. Japanese scales breathe differently — the gaps are as important as the notes.',type:'modal'},
+ ],
+ ex:[
+   {s:'Play A Hirajoshi: A, B, C, E, F. Play each note and <strong>let it ring for 2 beats</strong>. The space IS the music here — resist the urge to fill it.'},
+ ]
+},
+{id:'kumoi',fam:'penta',name:'Kumoi',sub:'Japanese Kumoi Scale',
+ iv:['1','2','♭3','5','6'],sm:[0,2,3,7,9],ct:[0,3,7],quality:'minor',
+ flavor:'Softer than Hirajoshi. The natural 6th instead of ♭6 gives a luminous, sad quality — melancholic but not dark. Beautiful for lyrical melodic lines.',
+ vs:'Hirajoshi with ♭6 raised to natural 6. More luminous and singable than Hirajoshi while keeping the wide interval architecture.',
+ progs:[
+   {ch:'im – IV vamp',ex:'Am – D vamp',
+    why:'The natural 6th (F♯ in A Kumoi) implies the IV chord movement, giving a brighter resolution option than Hirajoshi allows.',
+    tip:'Target F♯ (6th) after landing on C (♭3) — the contrast between minor and the bright 6th is the scale\'s emotional center.',type:'modal'},
+ ],
+ ex:[
+   {s:'Compare A Hirajoshi (F natural) and A Kumoi (F♯). <strong>The F♯ adds light</strong> to the minor quality — same wide-interval structure, different emotional color.'},
+ ]
+},
+{id:'in-sen',fam:'penta',name:'In Sen',sub:'Japanese In Sen Scale',
+ iv:['1','♭2','4','5','♭7'],sm:[0,1,5,7,10],ct:[0,5,7],quality:'minor',
+ flavor:'Mysterious, ancient. The ♭2 directly above the root creates dramatic lower-register tension, while the absence of a 3rd leaves the tonality ambiguous. The most exotic Japanese pentatonic.',
+ vs:'Minor pentatonic with ♭3 replaced by ♭2. Moving the lowest scale tone down a semitone radically darkens the scale\'s character.',
+ progs:[
+   {ch:'Root drone',ex:'Single A pedal or open A string',
+    why:'In Sen is best explored over a simple drone. The unusual intervals (especially ♭2 immediately above root) need space and silence to register properly.',
+    tip:'The ♭2 (B♭ in A) immediately above the root creates maximum lower-register tension. Use it sparingly and deliberately.',type:'modal'},
+ ],
+ ex:[
+   {s:'Play A In Sen over an open A drone: A, B♭, D, E, G. <strong>Hold each note for 3 beats.</strong> The ♭2 and the absence of a 3rd give this a ritualistic, ancient quality.'},
+ ]
+},
+
+/* ── SYMMETRIC & EXOTIC ────────────────────────────────────── */
+{id:'whole-tone',fam:'exotic',name:'Whole Tone',sub:'6-Note Symmetric Scale',
+ iv:['1','2','3','♯4','♯5','♭7'],sm:[0,2,4,6,8,10],ct:[0,4,8],quality:'augmented',
+ flavor:'Completely ambiguous — no resolution point anywhere. Every interval is a whole step, creating a dreamlike, gravity-free sound. Debussy\'s impressionism. Only 2 unique transpositions exist in all of music.',
+ vs:'No perfect 5th, no half steps, no leading tones — defies every tension-release pattern in Western music. The neck pattern repeats every 2 frets identically.',
+ progs:[
+   {ch:'Aug chord or dom7♯5',ex:'C7♯5 – F7♯5 – B♭7♯5',
+    why:'Whole tone works over augmented and dominant 7♯5 chords. The scale has no inherent resolution tendency — all dominant chords feel equally unstable.',
+    tip:'Because every note is equidistant (2 semitones), any starting point sounds equally stable. Experiment freely — there\'s no "wrong note" here.',type:'modal'},
+ ],
+ ex:[
+   {s:'Play a whole tone scale starting from C. Then start from D. <strong>Same intervals, different starting pitch — but the shape is identical on the neck.</strong> Only 2 whole tone scales exist for all 12 keys.'},
+   {s:'Bend between any two adjacent notes in the scale. <strong>Notice there\'s no tension-release</strong> — no note feels like "home." That directionless quality is the whole tone sound.'},
+ ]
+},
+{id:'dim-hw',fam:'exotic',name:'Diminished (Half-Whole)',sub:'Dominant Diminished — 8 Notes',
+ iv:['1','♭2','♭3','3','♯4','5','6','♭7'],sm:[0,1,3,4,6,7,9,10],ct:[0,4,7,10],quality:'dominant',
+ flavor:'8-note symmetric scale for dom7♭9 chords. Contains both ♭3 and 3, ♭9, ♯9, ♯11 simultaneously. The pattern repeats every 3 frets — 4 identical positions on the neck.',
+ vs:'8 notes, alternating half-whole steps. Contains both major and minor 3rds simultaneously — all dominant tensions are present at once.',
+ progs:[
+   {ch:'V7♭9 – Imaj7',ex:'G7♭9 – Cmaj7',
+    why:'The H-W diminished scale is specifically for dominant 7♭9 chords before resolving to a major tonic. All alterations (♭9, ♯9, ♯11) create maximum tension before the release.',
+    tip:'The 3rd (B in G) is your chord-tone anchor. Target it, then add tension tones surrounding it. Resolve all tensions smoothly when Cmaj7 arrives.',type:'tonal'},
+ ],
+ ex:[
+   {s:'The H-W pattern: half step, whole step, repeat. Start: root – ♭2 – ♭3 – 3 – ♯4 – 5 – 6 – ♭7 – root.'},
+   {s:'<strong>The symmetry trick:</strong> play the pattern at the 3rd fret. Then play the same fingering at the 6th fret — same scale. Try 9th, 12th frets. <strong>4 identical positions for one scale.</strong>'},
+ ]
+},
+{id:'dim-wh',fam:'exotic',name:'Diminished (Whole-Half)',sub:'Fully Diminished — 8 Notes',
+ iv:['1','2','♭3','4','♭5','♭6','6','7'],sm:[0,2,3,5,6,8,9,11],ct:[0,3,6,9],quality:'diminished',
+ flavor:'8-note symmetric scale for fully diminished 7th chords. Whole-half alternation creates a different symmetry than H-W. The pattern also repeats every 3 frets.',
+ vs:'Like H-W but starting with a whole step. Used over fully diminished 7th chords (rootless dom7♭9) rather than dominant 7th chords.',
+ progs:[
+   {ch:'dim7 chord',ex:'C°7 resolving to B7 – Em',
+    why:'W-H diminished is for fully diminished 7th chords. A dim7 chord can resolve by half step in any direction to a dominant 7th chord.',
+    tip:'Key insight: C°7 = E♭°7 = G♭°7 = A°7. All four share the same scale. Learn one W-H diminished shape and you\'ve covered 4 chords.',type:'tonal'},
+ ],
+ ex:[
+   {s:'The W-H pattern: whole step, half step, repeat. Notice: one semitone different from H-W at the start.'},
+   {s:'<strong>Learn this:</strong> C°7, E♭°7, G♭°7, and A°7 all use the same C whole-half diminished scale. Play it over a C°7 chord, then move the chord by minor 3rds — <strong>same scale every time.</strong>'},
+ ]
+},
+{id:'dbl-harm',fam:'exotic',name:'Double Harmonic Major',sub:'Byzantine / Arabic Scale',
+ iv:['1','♭2','3','4','5','♭6','7'],sm:[0,1,4,5,7,8,11],ct:[0,4,7,11],quality:'major',
+ flavor:'Two augmented 2nd intervals — one between ♭2 and 3, another between ♭6 and 7 — create unmistakably Middle Eastern and Byzantine character. Deeply dramatic, cinematic.',
+ vs:'Major scale with ♭2 and ♭6. Two alterations — both narrow the gaps adjacent to the tonic triad, creating the "doubled harmonic" augmented 2nds.',
+ progs:[
+   {ch:'I – ♭II – I',ex:'C – D♭ – C (C Double Harmonic)',
+    why:'The ♭II chord (a major chord a half step above the tonic) embodies the Neapolitan sound and is the most natural chord to emerge from this scale.',
+    tip:'The move from ♭2 (D♭) to 3 (E) is the characteristic leap. Play it melodically — that augmented 2nd is the scale\'s defining gesture.',type:'modal'},
+ ],
+ ex:[
+   {s:'Melodically leap from ♭2 to 3 (D♭ to E in C). Then from ♭6 to 7 (A♭ to B). <strong>These two augmented 2nd leaps define the Double Harmonic sound.</strong>'},
+ ]
+},
+{id:'hung-min',fam:'exotic',name:'Hungarian Minor',sub:'Gypsy Minor Scale',
+ iv:['1','2','♭3','♯4','5','♭6','7'],sm:[0,2,3,6,7,8,11],ct:[0,3,7,11],quality:'minor',
+ flavor:'Wildly exotic, passionate, and powerful. Harmonic minor with a ♯4 — the Romani Gypsy scale. Django Reinhardt, Gypsy jazz, Eastern European folk. Two augmented 2nd intervals and a tritone from the root.',
+ vs:'Harmonic minor with an additional ♯4 — raises the 4th a half step. Creates a tritone between root and ♯4 and adds a second augmented 2nd interval above the first.',
+ progs:[
+   {ch:'im – V7 – im',ex:'Dm – A7 – Dm (D Hungarian Minor)',
+    why:'Like harmonic minor, the raised 7th (C♯ in D) enables a strong V7 dominant. The ♯4 (G♯) adds exotic color to the melodic content over the progression.',
+    tip:'The ♯4 (G♯ in D context) creates a tritone with the root (D). Use it as a dramatic chromatic approach to the 5th (A) in your melodic lines.',type:'tonal'},
+ ],
+ ex:[
+   {s:'Play D harmonic minor. Raise G to G♯. <strong>You\'ve added a tritone and a second augmented 2nd leap.</strong> The scale now has a Gypsy fire that harmonic minor alone doesn\'t have.'},
+   {s:'<strong>The Gypsy lick:</strong> from ♭3 (F on low E string, 1st fret in D context) leap up to ♯4 (G♯, 4th fret) — that augmented 2nd jump is the signature move of Hungarian minor.'},
+ ]
+},
+{id:'enigmatic',fam:'exotic',name:'Enigmatic Scale',sub:"Verdi's Scale",
+ iv:['1','♭2','3','♯4','♯5','♯6','7'],sm:[0,1,4,6,8,10,11],ct:[0,4,8],quality:'augmented',
+ flavor:"Composed by Giuseppe Verdi for a harmony exercise — it defies standard analysis. Only the root, 3rd, and 7th overlap with major scale. Alien, hypnotic, and genuinely unusual.",
+ vs:"Contains properties of Phrygian (♭2), whole tone (♯4, ♯5), and leading tone (7) simultaneously. Doesn't fit any conventional family.",
+ progs:[
+   {ch:'Drone or free improvisation',ex:'Single root pedal tone',
+    why:'The Enigmatic scale doesn\'t function within standard tonal harmony. Best explored melodically over a root drone, where the internal tensions create their own narrative.',
+    tip:'The most striking interval: ♭2 directly below major 3rd (D♭ to E in C). Then ♯6 (A♯) directly below 7 (B). These compressed clusters are the scale\'s fingerprint.',type:'modal'},
+ ],
+ ex:[
+   {s:'Play slowly over a root drone. <strong>Identify the two half-step clusters:</strong> ♭2–3 at the bottom (D♭–E in C), and ♯6–7 at the top (A♯–B in C). Those adjacent half-steps are Verdi\'s enigma.'},
+ ]
+},
+];
+
+// ═══════════════════ STATE ═══════════════════════════════════════
+
+let ROOT=9, CUR_FAM='diatonic', CUR_ID='ionian';
+let SHOW_IV=true, FB_IDX=0, CUR_TAB='sound', MATRIX_OPEN=false, QA_OPEN=false;
+
+// ═══════════════════ HELPERS ═════════════════════════════════════
+
+function noteName(pc){
+  const a=FLAT_KEYS.has(ROOT)?NOTES_FLAT:NOTES_SHARP;
+  return a[((pc%12)+12)%12];
+}
+function famColor(id){return(FAM_META.find(f=>f.id===id)||{}).color||'#888';}
+function famLabel(id){return(FAM_META.find(f=>f.id===id)||{}).label||id;}
+function famScales(id){return SCALES.filter(s=>s.fam===id);}
+function curScale(){return SCALES.find(s=>s.id===CUR_ID)||SCALES[0];}
+
+// Semitone → interval string lookup (for note-name display with interval info)
+const IV_SEMI={
+  '1':0,'♭2':1,'2':2,'♯2':3,'♭3':3,'3':4,'♭4':4,'4':5,
+  '♯4':6,'♭5':6,'5':7,'♯5':8,'♭6':8,'6':9,'♭♭7':9,'♭7':10,'7':11,'♯6':10
+};
+
+function dotColor(iv, sc){
+  if(iv===0)return{bg:'#ff2255',fg:'#fff',ring:true};
+  if(sc.ct&&sc.ct.includes(iv))return{bg:'#f59e0b',fg:'#000',ring:false};
+  return{bg:'#3a3a5c',fg:'#c8c8e8',ring:false};
+}
+
+function scaleNotes(sc){
+  return sc.sm.map(s=>noteName((ROOT+s)%12)).join(' – ');
+}
+
+// ═══════════════════ FRETBOARD ═══════════════════════════════════
+
+function buildFB(sc){
+  const pos=FB_POS[FB_IDX];
+  const sf=pos.s, nf=pos.n; // startFret, numFrets (slots)
+  const showOpen=sf===0;
+  const SS=28, FW=nf<=5?56:44, TOP=26, R=10;
+  const LEFT=48;
+  // bodyLeft: where fret wire sf starts
+  const openArea=showOpen?32:0;
+  const W=LEFT+openArea+nf*FW+14;
+  const H=TOP+5*SS+24;
+  const BL=LEFT+openArea; // body left edge (= where nut or first wire is drawn)
+
+  let p=[];
+  p.push(`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="min-width:${Math.min(W,580)}px;display:block;background:#0c0c10;">`);
+  p.push(`<rect x="${BL}" y="${TOP-7}" width="${nf*FW}" height="${5*SS+14}" fill="#121020" rx="2"/>`);
+
+  // position label for non-open positions
+  if(sf>0){
+    p.push(`<text x="${BL-5}" y="${TOP+2*SS+4}" text-anchor="end" fill="#2e2b50" font-size="10" font-family="monospace">${sf}fr</text>`);
+  }
+
+  // inlay dots (by slot = actual fret number)
+  const INLAYS={3:1,5:1,7:1,9:1,12:2,15:1,17:1,19:1,21:1,24:2};
+  for(let d=0;d<nf;d++){
+    const slot=sf+d+1; // actual fret number of this slot
+    if(!INLAYS[slot])continue;
+    const x=BL+(d+0.5)*FW;
+    const my=TOP+2*SS;
+    if(INLAYS[slot]===2){
+      p.push(`<circle cx="${x}" cy="${my-SS}" r="3" fill="#1a1834"/>`);
+      p.push(`<circle cx="${x}" cy="${my+SS}" r="3" fill="#1a1834"/>`);
+    }else{
+      p.push(`<circle cx="${x}" cy="${my}" r="3" fill="#1a1834"/>`);
+    }
+  }
+
+  // fret wires: d=0 → wire at sf (nut if sf=0), d=nf → wire at sf+nf
+  for(let d=0;d<=nf;d++){
+    const fnum=sf+d, x=BL+d*FW;
+    if(fnum===0){
+      p.push(`<rect x="${x-2}" y="${TOP-7}" width="4" height="${5*SS+14}" fill="#c8b045" rx="1"/>`);
+    }else{
+      const bold=(fnum===sf&&sf>0)?1.5:.65;
+      p.push(`<line x1="${x}" y1="${TOP-6}" x2="${x}" y2="${TOP+5*SS+6}" stroke="#1c1a35" stroke-width="${bold}"/>`);
+    }
+  }
+
+  // slot fret numbers
+  for(let d=0;d<nf;d++){
+    const slot=sf+d+1;
+    if([3,5,7,9,12,15,17,19,21,24].includes(slot)||nf<=5){
+      p.push(`<text x="${BL+(d+0.5)*FW}" y="${H-4}" text-anchor="middle" fill="#1e1c35" font-size="9" font-family="monospace">${slot}</text>`);
+    }
+  }
+
+  // strings
+  STRINGS.forEach((str,si)=>{
+    const y=TOP+si*SS;
+    const thick=[.65,.8,1.0,1.2,1.5,1.95][si];
+    const x0=showOpen?LEFT:BL;
+    p.push(`<line x1="${x0}" y1="${y}" x2="${BL+nf*FW}" y2="${y}" stroke="#25224a" stroke-width="${thick}"/>`);
+    p.push(`<text x="${LEFT-5}" y="${y+4}" text-anchor="end" fill="#312d56" font-size="9" font-family="monospace">${str.lbl}</text>`);
+  });
+
+  // note dots
+  STRINGS.forEach((str,si)=>{
+    const y=TOP+si*SS;
+    const minFret=showOpen?0:sf+1;
+    const maxFret=sf+nf;
+    for(let f=minFret;f<=maxFret;f++){
+      const pc=(str.open+f)%12;
+      const iv=(pc-ROOT+12)%12;
+      if(!sc.sm.includes(iv))continue;
+      const ivStr=sc.iv[sc.sm.indexOf(iv)];
+      const lbl=SHOW_IV?ivStr:noteName(pc);
+      const {bg,fg,ring}=dotColor(iv,sc);
+      // x: open string = BL-20; fret f slot center = BL+(f-sf-0.5)*FW
+      const x=f===0?BL-20:BL+(f-sf-0.5)*FW;
+      if(ring){
+        p.push(`<circle cx="${x}" cy="${y}" r="${R+3}" fill="none" stroke="${bg}" stroke-width="1.2" opacity=".3" stroke-dasharray="2.5,2"/>`);
+      }
+      p.push(`<circle cx="${x}" cy="${y}" r="${R}" fill="${bg}"/>`);
+      const fs=lbl.length>2?6.2:lbl.length>1?7.5:9;
+      p.push(`<text x="${x}" y="${y+3.5}" text-anchor="middle" fill="${fg}" font-size="${fs}" font-weight="800" font-family="system-ui,sans-serif">${lbl}</text>`);
+    }
+  });
+
+  p.push('</svg>');
+  return p.join('');
+}
+
+// ═══════════════════ RENDER FUNCTIONS ════════════════════════════
+
+function renderAll(){
+  renderSB(); renderHeader(); renderFB(); renderTabs(); renderQA(); updateMobSel();
+}
+
+function renderSB(){
+  const col=famColor(CUR_FAM);
+  let h=`<div class="sb-label" style="color:${col}55">${famLabel(CUR_FAM)}</div><div class="sb-list">`;
+  famScales(CUR_FAM).forEach(sc=>{
+    const act=sc.id===CUR_ID;
+    h+=`<button class="sb-btn${act?' act':''}" onclick="selScale('${sc.id}')" style="${act?`color:${col};`:''}">
+      ${sc.name}<span class="sb-sub" style="color:${act?col:'var(--text3)'};">${sc.sub}</span>
+    </button>`;
+  });
+  h+=`</div><button class="sb-ref" onclick="toggleMatrix()">⊞ Reference Matrix</button>`;
+  document.getElementById('sbContent').innerHTML=h;
+}
+
+function renderHeader(){
+  const sc=curScale();
+  const col=famColor(sc.fam);
+  const qc={major:'#1a6eff',minor:'#a855f7',dominant:'#f59e0b',diminished:'#ff2255',augmented:'#00ddc0'}[sc.quality]||'#888';
+  const fs=famScales(CUR_FAM);
+  const idx=fs.findIndex(s=>s.id===CUR_ID);
+  const prev=idx>0?fs[idx-1]:null, next=idx<fs.length-1?fs[idx+1]:null;
+
+  let h=`<div class="sh-fam" style="color:${col};">${famLabel(sc.fam)}</div>`;
+  h+=`<div class="sh-name">${sc.name}</div>`;
+  h+=`<div class="sh-meta">
+    <span class="badge" style="background:${col}18;color:${col};border:1px solid ${col}28;">${sc.sub}</span>
+    <span class="badge" style="background:${qc}18;color:${qc};border:1px solid ${qc}25;">${sc.quality}</span>
+  </div>`;
+  h+=`<div class="sh-notes">${scaleNotes(sc)}</div>`;
+  h+=`<div class="iv-strip">`;
+  sc.iv.forEach(iv=>{
+    const s=IV_SEMI[iv];
+    let bg='var(--bg4)',fg='var(--text)';
+    if(s===0){bg='#ff2255';fg='#fff';}
+    else if(sc.ct&&sc.ct.includes(s)){bg='#f59e0b';fg='#000';}
+    h+=`<span class="ivb" style="background:${bg};color:${fg};">${iv}</span>`;
+  });
+  h+=`</div>`;
+  h+=`<div class="sc-nav">
+    <button class="nav-arr" ${!prev?'disabled':''} onclick="${prev?`selScale('${prev.id}')`:''}">← ${prev?prev.name:'—'}</button>
+    <span class="nav-pos">${idx+1} / ${fs.length}</span>
+    <button class="nav-arr" ${!next?'disabled':''} onclick="${next?`selScale('${next.id}')`:''}">→ ${next?next.name:'—'}</button>
+  </div>`;
+  document.getElementById('sh').innerHTML=h;
+}
+
+function renderFB(){
+  const sc=curScale();
+  let h=`<div class="fb-ctrls"><div class="fbg">`;
+  FB_POS.forEach((p,i)=>h+=`<button class="fbb${i===FB_IDX?' act':''}" onclick="setFBPos(${i})">${p.lbl}</button>`);
+  h+=`</div>
+  <button class="fbb${SHOW_IV?' act':''}" style="margin-left:auto;" onclick="toggleView()">${SHOW_IV?'Intervals':'Notes'}</button>
+  </div>`;
+  h+=`<div class="fb-wrap">${buildFB(sc)}</div>`;
+  const ctIvs=sc.ct.map(s=>{const i=sc.sm.indexOf(s);return i>=0?sc.iv[i]:''}).filter(Boolean).join(', ');
+  h+=`<div class="fb-legend">
+    <div class="leg-i"><div class="leg-d" style="background:#ff2255;"></div>Root</div>
+    <div class="leg-i"><div class="leg-d" style="background:#f59e0b;"></div>Chord tones (${ctIvs})</div>
+    <div class="leg-i"><div class="leg-d" style="background:#3a3a5c;border:1px solid #5a5a7c;"></div>Other scale tones</div>
+  </div>`;
+  document.getElementById('fb-sec').innerHTML=h;
+}
+
+function renderTabs(){
+  const sc=curScale();
+  let h=`<div class="tab-row">`;
+  ['sound','chords','exercise'].forEach(t=>{
+    const lbl={sound:'🎵 Sound',chords:'🎸 Chords',exercise:'💡 Exercise'}[t];
+    h+=`<button class="tabb${CUR_TAB===t?' act':''}" onclick="setTab('${t}')">${lbl}</button>`;
+  });
+  h+=`</div>`;
+
+  // SOUND
+  h+=`<div class="tcont${CUR_TAB==='sound'?' act':''}">
+    <div class="card">
+      <div class="clbl">Sound Character</div>
+      <div class="ctxt">${sc.flavor}</div>
+      <button class="xbtn" onclick="xToggle(this)">+ How it relates to what you know</button>
+      <div class="xcont"><div class="ctxt">${sc.vs}</div></div>
+    </div>
+  </div>`;
+
+  // CHORDS
+  h+=`<div class="tcont${CUR_TAB==='chords'?' act':''}"><div class="chord-list">`;
+  sc.progs.forEach(prog=>{
+    const tc=prog.type==='tonal'?'#1a6eff':'#00ddc0';
+    h+=`<div class="prog-box">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:.4rem;margin-bottom:.3rem;">
+        <div class="prog-ch">${prog.ch}</div>
+        <span class="type-tag" style="background:${tc}15;color:${tc};border:1px solid ${tc}28;">${prog.type}</span>
+      </div>`;
+    if(prog.ex)h+=`<div class="prog-ex">e.g. ${prog.ex}</div>`;
+    h+=`<div class="prog-why">${prog.why}</div>
+      <div class="prog-tip">→ ${prog.tip}</div>
+    </div>`;
+  });
+  h+=`</div></div>`;
+
+  // EXERCISE
+  h+=`<div class="tcont${CUR_TAB==='exercise'?' act':''}"><div class="card">`;
+  sc.ex.forEach((e,i)=>h+=`<div class="ex-step">
+    <div class="step-n">${i+1}</div>
+    <div class="step-t">${e.s}</div>
+  </div>`);
+  h+=`</div></div>`;
+
+  document.getElementById('tabs').innerHTML=h;
+}
+
+// ═══════════════════ Q&A ═════════════════════════════════════════
+
+function renderQA(){
+  const sc=curScale();
+  const qs=[
+    `When would I use ${sc.name}?`,
+    `Which notes should I target while improvising?`,
+    `How does it differ from ${sc.fam==='diatonic'?'the major scale':'natural minor'}?`,
+    `What chords work best with this scale?`,
+    `Give me a short guitar lick in this scale.`,
+    `How do I use this scale in a solo?`,
+  ];
+  let h=`<div class="qa-hd" onclick="toggleQA()">
+    <div class="qa-hd-t">Ask About This Scale <span class="qa-pill">AI</span></div>
+    <span id="qa-chev" style="color:var(--text3);font-size:.8rem;">▼</span>
+  </div>
+  <div class="qa-bd${QA_OPEN?' op':''}" id="qa-bd">
+    <div class="qa-sugg">`;
+  qs.forEach(q=>h+=`<button class="qa-chip" onclick="qaChip(this)">${q}</button>`);
+  h+=`</div>
+    <div class="qa-msgs" id="qa-msgs"></div>
+    <div class="qa-row">
+      <input class="qa-in" id="qa-in" placeholder="Ask about ${sc.name} in ${KEYS.find(k=>k.s===ROOT)?.n}…" onkeydown="if(event.key==='Enter')sendQA()"/>
+      <button class="qa-send" id="qa-send" onclick="sendQA()">Ask</button>
+    </div>
+  </div>`;
+  document.getElementById('qa').innerHTML=h;
+}
+
+function toggleQA(){
+  QA_OPEN=!QA_OPEN;
+  document.getElementById('qa-bd')?.classList.toggle('op',QA_OPEN);
+  const chev=document.getElementById('qa-chev');
+  if(chev)chev.textContent=QA_OPEN?'▲':'▼';
+}
+
+function qaChip(btn){
+  if(!QA_OPEN){QA_OPEN=true;document.getElementById('qa-bd')?.classList.add('op');const c=document.getElementById('qa-chev');if(c)c.textContent='▲';}
+  const inp=document.getElementById('qa-in');
+  if(inp)inp.value=btn.textContent;
+  sendQA();
+}
+
+async function sendQA(){
+  const inp=document.getElementById('qa-in');
+  const q=(inp?.value||'').trim();
+  if(!q)return;
+  inp.value='';
+  const sc=curScale();
+  const kn=KEYS.find(k=>k.s===ROOT)?.n||'A';
+  addMsg(q,'user');
+  const btn=document.getElementById('qa-send');
+  if(btn)btn.disabled=true;
+
+  const sys=`You are a concise, practical guitar teacher. The student is learning the ${sc.name} (${sc.sub}) scale.
+
+Current context:
+- Key: ${kn}
+- Notes in ${kn}: ${scaleNotes(sc)}
+- Intervals: ${sc.iv.join(', ')}
+- Quality: ${sc.quality} — ${sc.flavor.split('.')[0]}.
+- Vs familiar scales: ${sc.vs.split('.')[0]}.
+- Common use: ${sc.progs[0].ch} — ${sc.progs[0].why.split('.')[0]}.
+
+Answer in 2–4 short paragraphs. Be specific to this scale and key. Use guitar-centric language (fret numbers, string names, scale degree names). If asked for a lick, describe it as fret/string positions or tab notation. Keep it practical. Do not use markdown headers or bullet lists — write naturally.`;
+
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:1000,system:sys,messages:[{role:'user',content:q}]})
+    });
+    const d=await r.json();
+    if(d.content?.[0]?.text)addMsg(d.content[0].text,'ai');
+    else if(d.error)addMsg('Error: '+d.error.message,'err');
+  }catch(e){addMsg('Unable to connect. Please check your connection.','err');}
+  if(btn)btn.disabled=false;
+}
+
+function addMsg(txt,type){
+  const box=document.getElementById('qa-msgs');
+  if(!box)return;
+  const d=document.createElement('div');
+  d.className='qm '+type;
+  d.textContent=txt;
+  box.appendChild(d);
+  box.scrollTop=box.scrollHeight;
+}
+
+// ═══════════════════ MATRIX ══════════════════════════════════════
+
+const DPOOLS=[['1'],['♭♭2','♭2','2','♯2'],['♭♭3','♭3','3','♯3'],
+  ['♭4','4','♯4'],['♭♭5','♭5','5','♯5'],['♭♭6','♭6','6','♯6'],['♭♭7','♭7','7','♯7']];
+
+function toggleMatrix(){
+  MATRIX_OPEN=!MATRIX_OPEN;
+  const el=document.getElementById('matrix');
+  if(MATRIX_OPEN){el.classList.remove('hidden');buildMatrix();el.scrollIntoView({behavior:'smooth'});}
+  else el.classList.add('hidden');
+}
+
+function buildMatrix(){
+  const el=document.getElementById('matrix');
+  let h=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem;">
+    <div style="font-size:.75rem;color:var(--text2);">All 35 scales — interval degrees. <span style="color:#ff2255">Red</span>=root, <span style="color:#f59e0b">Amber</span>=chord tone, slate=scale tone.</div>
+    <button onclick="toggleMatrix()" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:.8rem;font-family:var(--font);">✕ Close</button>
+  </div>
+  <div class="mtx-wrap"><table class="mtx"><thead><tr>
+    <th>Scale</th>${['1','2','3','4','5','6','7'].map(d=>`<th>${d}</th>`).join('')}<th>Full</th>
+  </tr></thead><tbody>`;
+  let cf='';
+  SCALES.forEach(sc=>{
+    if(sc.fam!==cf){cf=sc.fam;const fam=FAM_META.find(f=>f.id===sc.fam);
+      h+=`<tr class="fh"><td colspan="9" style="color:${fam.color};padding:.3rem .55rem;">${fam.label}</td></tr>`;}
+    h+=`<tr><td class="sn" onclick="selScale('${sc.id}')" style="cursor:pointer;" title="Click to view">${sc.name}</td>`;
+    for(let d=1;d<=7;d++){
+      const pool=DPOOLS[d-1]||[];
+      const m=sc.iv.filter(iv=>pool.includes(iv));
+      if(m.length){
+        h+=`<td>`;
+        m.forEach(iv=>{
+          const s=IV_SEMI[iv];
+          let bg='var(--bg4)',c='var(--text)';
+          if(s===0){bg='#ff2255';c='#fff';}
+          else if(sc.ct&&sc.ct.includes(s)){bg='#f59e0b';c='#000';}
+          h+=`<span style="display:inline-block;background:${bg};color:${c};font-size:.62rem;font-weight:700;padding:.08rem .32rem;border-radius:3px;font-family:var(--mono);">${iv}</span>`;
+        });
+        h+=`</td>`;
+      }else h+=`<td style="color:var(--text3);">—</td>`;
+    }
+    h+=`<td style="font-family:var(--mono);font-size:.68rem;color:var(--text2);white-space:nowrap;">${sc.iv.join(' ')}</td></tr>`;
+  });
+  h+=`</tbody></table></div>`;
+  el.innerHTML=h;
+}
+
+// ═══════════════════ CONTROLS ════════════════════════════════════
+
+function selScale(id){
+  const sc=SCALES.find(s=>s.id===id);
+  if(!sc)return;
+  CUR_ID=id; CUR_FAM=sc.fam; CUR_TAB='sound'; FB_IDX=0;
+  renderAll();
+  // update family tabs
+  document.querySelectorAll('.ftab').forEach(btn=>{
+    const act=btn.dataset.fam===CUR_FAM;
+    btn.classList.toggle('act',act);
+    btn.style.color=act?famColor(CUR_FAM):'';
+    btn.style.background=act?famColor(CUR_FAM)+'18':'';
+  });
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function selFam(id){
+  CUR_FAM=id;
+  const sc=famScales(id)[0];
+  if(sc)selScale(sc.id);
+}
+
+function setRoot(s){
+  ROOT=+s;
+  renderHeader();
+  renderFB();
+  // update Q&A input placeholder
+  const inp=document.getElementById('qa-in');
+  const sc=curScale();
+  const kn=KEYS.find(k=>k.s===ROOT)?.n||'A';
+  if(inp)inp.placeholder=`Ask about ${sc.name} in ${kn}…`;
+}
+
+function setFBPos(i){FB_IDX=i;renderFB();}
+function toggleView(){SHOW_IV=!SHOW_IV;renderFB();}
+function setTab(t){CUR_TAB=t;renderTabs();}
+function xToggle(btn){const c=btn.nextElementSibling;c.classList.toggle('op');btn.textContent=c.classList.contains('op')?'− How it relates to what you know':'+ How it relates to what you know';}
+
+function updateMobSel(){
+  const sel=document.getElementById('mobSel');
+  if(!sel)return;
+  sel.innerHTML='';
+  FAM_META.forEach(fam=>{
+    const g=document.createElement('optgroup');g.label=fam.label;
+    famScales(fam.id).forEach(sc=>{
+      const o=document.createElement('option');
+      o.value=sc.id;o.textContent=sc.name;o.selected=sc.id===CUR_ID;
+      g.appendChild(o);
+    });
+    sel.appendChild(g);
+  });
+  sel.onchange=()=>selScale(sel.value);
+}
+
+// ═══════════════════ INIT ════════════════════════════════════════
+
+// Key selector
+const ks=document.getElementById('keySel');
+KEYS.forEach(k=>{const o=document.createElement('option');o.value=k.s;o.textContent=k.n;if(k.s===ROOT)o.selected=true;ks.appendChild(o);});
+ks.onchange=()=>setRoot(ks.value);
+
+// Family tabs
+const ft=document.getElementById('famTabs');
+FAM_META.forEach(fam=>{
+  const btn=document.createElement('button');
+  btn.className='ftab'+(fam.id===CUR_FAM?' act':'');
+  btn.dataset.fam=fam.id;
+  btn.textContent=fam.label;
+  btn.style.color=fam.id===CUR_FAM?fam.color:'';
+  btn.style.background=fam.id===CUR_FAM?fam.color+'18':'';
+  btn.onclick=()=>selFam(fam.id);
+  ft.appendChild(btn);
+});
+
+renderAll();
+</script>
+</body>
+</html>
